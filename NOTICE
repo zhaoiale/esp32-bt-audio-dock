@@ -1,0 +1,20 @@
+ESP32-BT-AudioDock（ESP32 蓝牙音频坞）
+Copyright 2026 赵佳乐
+
+本项目的蓝牙 A2DP 接收部分基于以下开源项目二次开发：
+
+  ESP32-A2DP
+  Copyright 2020 Phil Schatzmann
+  Copyright 2015-2016 Espressif Systems (Shanghai) PTE LTD
+  https://github.com/pschatzmann/ESP32-A2DP
+  Licensed under the Apache License, Version 2.0
+
+本项目在原有库的基础上重新实现了以下模块（详见 README 的「我改了什么」一节）：
+  * 独立的自研 I2S 输出通道（不再使用库内置输出）
+  * 三段均衡器（RBJ Audio EQ Cookbook 滤波器）
+  * 512 点自研 FFT 实时频谱分析
+  * BLE GATT 控制/状态服务
+  * WiFi Web 控制台
+  * WS2812 点阵可视化
+
+原库及本项目的许可证均为 Apache License 2.0，见 LICENSE 文件。

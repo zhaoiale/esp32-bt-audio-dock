@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ESP32 蓝牙音频坞 - 架构图</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --panel:#ffffff; --line:#d5dde8; --text:#1c2733;
+    --sub:#5f7084; --accent:#0f8b8d; --accent2:#2f6fb3; --soft:#e8f4f4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:28px 20px 40px}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{font-size:13px;color:var(--sub);margin-bottom:20px}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;
+    box-shadow:0 8px 24px rgba(28,39,51,.06);max-width:1240px;margin:0 auto}
+  svg{display:block;width:100%;height:auto}
+  .legend{max-width:1240px;margin:14px auto 0;display:flex;gap:24px;font-size:13px;color:var(--sub)}
+  .legend i{display:inline-block;width:26px;height:0;border-top:2px solid #7b8ca0;vertical-align:middle;margin-right:8px}
+  .legend i.dash{border-top-style:dashed;border-top-color:#2f6fb3}
+  text{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+</style>
+</head>
+<body>
+<h1>ESP32 蓝牙音频坞 —— 系统架构</h1>
+<div class="sub">实线 = 音频/数据流，虚线 = 控制流。所有模块均为本工程实现，蓝牙协议栈部分基于 ESP32-A2DP（Apache-2.0）。</div>
+
+<div class="stage">
+<svg viewBox="0 0 1240 780" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7b8ca0"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2f6fb3"/>
+    </marker>
+  </defs>
+
+  <!-- 泳道标题 -->
+  <text x="20" y="52" font-size="14" font-weight="700" fill="#0f8b8d">① 音频链路</text>
+  <text x="20" y="300" font-size="14" font-weight="700" fill="#0f8b8d">② 可视化</text>
+  <text x="20" y="492" font-size="14" font-weight="700" fill="#2f6fb3">③ 控制链路</text>
+
+  <!-- ============ 音频链路 ============ -->
+  <rect x="20" y="70" width="170" height="100" rx="12" fill="#f0f6ff" stroke="#b9cde6"/>
+  <text x="105" y="105" text-anchor="middle" font-size="16" font-weight="600">手机 / 平板</text>
+  <text x="105" y="130" text-anchor="middle" font-size="12" fill="#5f7084">A2DP Source</text>
+  <text x="105" y="150" text-anchor="middle" font-size="12" fill="#5f7084">SBC 编码音频</text>
+
+  <rect x="240" y="60" width="225" height="120" rx="12" fill="#ffffff" stroke="#b9cde6"/>
+  <text x="352" y="90" text-anchor="middle" font-size="15" font-weight="600">ESP32 蓝牙协议栈</text>
+  <text x="352" y="113" text-anchor="middle" font-size="12" fill="#5f7084">Bluedroid · A2DP Sink</text>
+  <text x="352" y="133" text-anchor="middle" font-size="12" fill="#5f7084">SBC 解码 · AVRCP</text>
+  <text x="352" y="156" text-anchor="middle" font-size="12" fill="#0f8b8d">audioDataCallback()</text>
+
+  <rect x="520" y="70" width="195" height="100" rx="12" fill="#e8f4f4" stroke="#9dcccc"/>
+  <text x="617" y="102" text-anchor="middle" font-size="15" font-weight="600">RingBuffer 32KB</text>
+  <text x="617" y="125" text-anchor="middle" font-size="12" fill="#5f7084">抖动缓冲 ≈ 186 ms</text>
+  <text x="617" y="147" text-anchor="middle" font-size="12" fill="#5f7084">满了丢包并计数</text>
+
+  <rect x="770" y="46" width="270" height="155" rx="12" fill="#ffffff" stroke="#0f8b8d" stroke-width="1.5"/>
+  <text x="905" y="76" text-anchor="middle" font-size="15" font-weight="700">音频任务（core 1 / 优先级 19）</text>
+  <rect x="788" y="90" width="112" height="30" rx="7" fill="#e8f4f4"/>
+  <text x="844" y="110" text-anchor="middle" font-size="12">三段 EQ</text>
+  <rect x="910" y="90" width="112" height="30" rx="7" fill="#e8f4f4"/>
+  <text x="966" y="110" text-anchor="middle" font-size="12">512 点 FFT</text>
+  <rect x="788" y="130" width="112" height="30" rx="7" fill="#e8f4f4"/>
+  <text x="844" y="150" text-anchor="middle" font-size="12">音量渐变</text>
+  <rect x="910" y="130" width="112" height="30" rx="7" fill="#e8f4f4"/>
+  <text x="966" y="150" text-anchor="middle" font-size="12">i2s_write()</text>
+  <text x="905" y="183" text-anchor="middle" font-size="11.5" fill="#5f7084">整包处理 512 帧 ≈ 11.6 ms</text>
+
+  <rect x="1095" y="70" width="125" height="100" rx="12" fill="#f0f6ff" stroke="#b9cde6"/>
+  <text x="1157" y="103" text-anchor="middle" font-size="15" font-weight="600">DAC / 功放</text>
+  <text x="1157" y="126" text-anchor="middle" font-size="12" fill="#5f7084">PCM5102A</text>
+  <text x="1157" y="146" text-anchor="middle" font-size="12" fill="#5f7084">MAX98357A</text>
+
+  <!-- 箭头：音频 -->
+  <line x1="190" y1="120" x2="235" y2="120" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="465" y1="120" x2="515" y2="120" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="490" y="110" text-anchor="middle" font-size="11" fill="#5f7084">PCM</text>
+  <line x1="715" y1="120" x2="765" y2="120" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1040" y1="120" x2="1090" y2="120" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="1065" y="110" text-anchor="middle" font-size="11" fill="#5f7084">I2S</text>
+
+  <!-- ============ 可视化 ============ -->
+  <rect x="770" y="288" width="270" height="72" rx="12" fill="#fbfce9" stroke="#c9d48d"/>
+  <text x="905" y="316" text-anchor="middle" font-size="14" font-weight="600">频谱数组（16 × uint8）</text>
+  <text x="905" y="339" text-anchor="middle" font-size="11.5" fill="#5f7084">portMUX 临界区拷贝，不加锁不拖音频</text>
+
+  <rect x="1095" y="248" width="125" height="58" rx="10" fill="#ffffff" stroke="#c9d48d"/>
+  <text x="1157" y="272" text-anchor="middle" font-size="13">WS2812 点阵</text>
+  <text x="1157" y="291" text-anchor="middle" font-size="11" fill="#5f7084">8×32 · 25 fps</text>
+
+  <rect x="1095" y="320" width="125" height="58" rx="10" fill="#ffffff" stroke="#c9d48d"/>
+  <text x="1157" y="344" text-anchor="middle" font-size="13">网页 /api/spectrum</text>
+  <text x="1157" y="363" text-anchor="middle" font-size="11" fill="#5f7084">120 ms 轮询</text>
+
+  <rect x="1095" y="392" width="125" height="58" rx="10" fill="#ffffff" stroke="#c9d48d"/>
+  <text x="1157" y="416" text-anchor="middle" font-size="13">BLE 频谱特征</text>
+  <text x="1157" y="435" text-anchor="middle" font-size="11" fill="#5f7084">200 ms 通知</text>
+
+  <line x1="905" y1="201" x2="905" y2="284" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="916" y="245" font-size="11" fill="#5f7084">FFT 结果</text>
+  <line x1="1040" y1="305" x2="1090" y2="280" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1040" y1="324" x2="1090" y2="348" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1040" y1="343" x2="1090" y2="418" stroke="#7b8ca0" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ============ 控制链路 ============ -->
+  <rect x="20" y="520" width="170" height="60" rx="10" fill="#f0f6ff" stroke="#b9cde6"/>
+  <text x="105" y="546" text-anchor="middle" font-size="13" font-weight="600">串口命令</text>
+  <text x="105" y="565" text-anchor="middle" font-size="11" fill="#5f7084">115200 一行一条</text>
+
+  <rect x="20" y="592" width="170" height="60" rx="10" fill="#f0f6ff" stroke="#b9cde6"/>
+  <text x="105" y="618" text-anchor="middle" font-size="13" font-weight="600">BLE 命令特征</text>
+  <text x="105" y="637" text-anchor="middle" font-size="11" fill="#5f7084">Write 字符串</text>
+
+  <rect x="20" y="664" width="170" height="60" rx="10" fill="#f0f6ff" stroke="#b9cde6"/>
+  <text x="105" y="690" text-anchor="middle" font-size="13" font-weight="600">网页控制台</text>
+  <text x="105" y="709" text-anchor="middle" font-size="11" fill="#5f7084">HTTP / JSON</text>
+
+  <rect x="270" y="560" width="215" height="110" rx="12" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.5"/>
+  <text x="377" y="592" text-anchor="middle" font-size="15" font-weight="700">CommandRouter</text>
+  <text x="377" y="615" text-anchor="middle" font-size="11.5" fill="#5f7084">VOL / EQ / LED / PLAY …</text>
+  <text x="377" y="635" text-anchor="middle" font-size="11.5" fill="#5f7084">三端共用同一套解析</text>
+
+  <rect x="560" y="510" width="230" height="70" rx="10" fill="#ffffff" stroke="#b9cde6"/>
+  <text x="675" y="538" text-anchor="middle" font-size="13.5" font-weight="600">AppState（共享状态）</text>
+  <text x="675" y="558" text-anchor="middle" font-size="11" fill="#5f7084">互斥锁保护歌名 / 音量 / EQ</text>
+
+  <rect x="560" y="596" width="230" height="70" rx="10" fill="#ffffff" stroke="#b9cde6"/>
+  <text x="675" y="624" text-anchor="middle" font-size="13.5" font-weight="600">AudioPipeline</text>
+  <text x="675" y="644" text-anchor="middle" font-size="11" fill="#5f7084">setVolume / setEqGains</text>
+
+  <rect x="560" y="682" width="230" height="62" rx="10" fill="#ffffff" stroke="#b9cde6"/>
+  <text x="675" y="708" text-anchor="middle" font-size="13.5" font-weight="600">BtAudio → AVRCP</text>
+  <text x="675" y="727" text-anchor="middle" font-size="11" fill="#5f7084">播放 / 暂停 / 上下曲</text>
+
+  <!-- 控制箭头 -->
+  <line x1="190" y1="550" x2="265" y2="590" stroke="#2f6fb3" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <line x1="190" y1="620" x2="265" y2="620" stroke="#2f6fb3" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <line x1="190" y1="694" x2="265" y2="650" stroke="#2f6fb3" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <line x1="485" y1="595" x2="555" y2="552" stroke="#2f6fb3" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <line x1="485" y1="615" x2="555" y2="630" stroke="#2f6fb3" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <line x1="485" y1="635" x2="555" y2="705" stroke="#2f6fb3" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+
+  <!-- 控制 -> 音频任务 反馈 -->
+  <line x1="790" y1="510" x2="905" y2="206" stroke="#2f6fb3" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <text x="820" y="380" font-size="11" fill="#2f6fb3" transform="rotate(-64 820 380)">参数下发</text>
+
+  <!-- 蓝牙事件回写状态 -->
+  <line x1="352" y1="185" x2="352" y2="470" stroke="#2f6fb3" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <line x1="352" y1="470" x2="555" y2="530" stroke="#2f6fb3" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#arrowBlue)"/>
+  <text x="365" y="400" font-size="11" fill="#2f6fb3">连接状态 / 歌名 / 播放状态</text>
+</svg>
+</div>
+
+<div class="legend">
+  <span><i></i>音频 / 数据流</span>
+  <span><i class="dash"></i>控制 / 状态流</span>
+  <span>说明：蓝牙协议栈以下（RingBuffer 到 I2S）全部是本工程自己实现。</span>
+</div>
+
+</body>
+</html>
